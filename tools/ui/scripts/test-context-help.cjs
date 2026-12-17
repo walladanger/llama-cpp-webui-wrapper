@@ -54,7 +54,10 @@ async function main() {
 		page.setDefaultTimeout(5000);
 		console.log('Browser ready');
 		const errors = [];
-		page.on('pageerror', (error) => { errors.push(error.message); console.log('PAGE ERROR',error.message); });
+		page.on('pageerror', (error) => {
+			errors.push(error.message);
+			console.log('PAGE ERROR', error.message);
+		});
 		await page.addInitScript(() => {
 			window.engineCalls = [];
 			window.__TAURI__ = {

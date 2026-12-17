@@ -252,7 +252,11 @@ export class ModelsService {
 					signal
 				});
 
-				if (response.ok && response.body && response.headers.get('content-type')?.includes('text/event-stream')) {
+				if (
+					response.ok &&
+					response.body &&
+					response.headers.get('content-type')?.includes('text/event-stream')
+				) {
 					onConnectionChange?.(true);
 					const reader = response.body.getReader();
 
