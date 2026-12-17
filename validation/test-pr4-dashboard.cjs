@@ -5,18 +5,32 @@ const assert = require('node:assert/strict');
 const { chromium } = require('../tools/ui/node_modules/playwright');
 const root = path.resolve(__dirname, '..');
 const dist = path.join(root, 'tools/ui/dist');
-const server = http.createServer(async (req, res) => {
+const assets = new Map();
+const mime = { '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
+
+async function preloadAssets(directory, prefix = '') {
+    for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
+        const file = path.join(directory, entry.name);
+        const url = prefix + '/' + entry.name;
+        if (entry.isDirectory()) await preloadAssets(file, url);
+        else if (entry.isFile()) assets.set(url, await fs.readFile(file));
+    }
+}
+
+const server = http.createServer((req, res) => {
     try {
         const name = decodeURIComponent(req.url.split('?')[0]);
-        let file = name === '/__legacy' ? path.join(root, 'tauri-shell/ui/index.html') : path.resolve(dist, '.' + name);
-        if (name !== '/__legacy' && !file.startsWith(dist + path.sep) && file !== dist) throw Error('Invalid path');
-        if (name !== '/__legacy' && !path.extname(name)) file = path.join(dist, 'index.html');
-        res.setHeader('Content-Type', { '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' }[path.extname(file)] || 'text/html');
-        res.end(await fs.readFile(file));
+        const key = name === '/__legacy' || path.posix.extname(name) ? name : '/index.html';
+        const contents = assets.get(key);
+        if (contents === undefined) throw Error('Unknown fixture asset');
+        res.setHeader('Content-Type', mime[path.posix.extname(key)] || 'text/html');
+        res.end(contents);
     } catch { res.statusCode = 404; res.end(); }
 });
 let browser;
 (async () => {
+    await preloadAssets(dist);
+    assets.set('/__legacy', await fs.readFile(path.join(root, 'tauri-shell/ui/index.html')));
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     try {
         browser = await chromium.launch({ headless: true, executablePath: process.env.ROUTER_TEST_BROWSER || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' });
